@@ -1,6 +1,7 @@
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -46,7 +47,10 @@ def test_elf32_static_without_dynamic_or_stack_header(run, sample_bytes):
     assert mit["Non-executable stack"] == "UNKNOWN"  # absent is not reported as safe or unsafe
 
 
-@pytest.mark.skipif(not (shutil.which("gcc") and shutil.which("readelf")), reason="needs gcc and readelf")
+@pytest.mark.skipif(
+    sys.platform != "linux" or not (shutil.which("gcc") and shutil.which("readelf")),
+    reason="needs gcc and readelf producing ELF (Linux only)",
+)
 @pytest.mark.tid("T007")
 def test_parity_with_readelf_on_a_self_compiled_program(run, tmp_path):
     src = tmp_path / "hello.c"
