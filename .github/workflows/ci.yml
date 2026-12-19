@@ -1,0 +1,94 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+      - name: Install
+        run: pip install -e ".[dev,web,pdf]"
+      - name: Tests (including real gcc and go builds checked against readelf and go version -m)
+        run: pytest -q
+      - name: Qualification matrix (plan T001-T054)
+        if: matrix.python == '3.12'
+        run: |
+          python scripts/qualification.py
+          cat docs/QUALIFICATION.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Demo on built-in harmless samples
+        run: binarylens demo --out ci-demo
+      - name: Web workbench smoke test
+        run: |
+          binarylens -w ci-demo/workspace serve --port 8765 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8765/ | grep -q "BinaryLens"
+          curl -fsSI http://127.0.0.1:8765/ | grep -qi "content-security-policy"
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.12'
+        with:
+          name: demo-reports
+          path: ci-demo/reports/
+          retention-days: 7
+
+  windows:
+    needs: lint
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,web,pdf]"
+      - run: pytest -q -m "not toolchain"
+      - run: binarylens demo --out ci-demo
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t binarylens:ci .
+      - name: Run the demo inside the image
+        run: docker run --rm binarylens:ci binarylens demo --out /tmp/demo
+      - name: Serve and check health
+        run: |
+          docker run -d --name bl -p 127.0.0.1:8765:8765 binarylens:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8765/healthz | grep -q '"ok":true'
+          docker rm -f bl

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Advisories{% endblock %}
+{% block body %}
+<h1>Advisory snapshots</h1>
+<p class="sub">BinaryLens never goes online. Import an OSV-format snapshot file and components are matched against it locally.</p>
+<div class="card"><table><thead><tr><th>#</th><th>source</th><th>fetched</th><th>records</th><th>rejected</th><th>digest</th><th>imported</th></tr></thead><tbody>
+{% for s in snaps %}<tr><td>{{ s.id }}</td><td>{{ s.meta.source }}</td><td class="mono">{{ s.meta.fetched_at }}</td><td>{{ s.records }}</td><td>{{ s.rejected }}</td><td class="mono">{{ s.digest[:16] }}</td><td class="mono">{{ s.imported_at }}</td></tr>
+{% else %}<tr><td colspan="7" class="note">None yet.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><h2>Import a snapshot</h2>
+<form method="post" action="/advisories" enctype="multipart/form-data" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="file" accept=".json" required><button>Import</button></form>
+<p class="note">Malformed records are rejected one by one, with a reason. The newest snapshot is used for matching; a stale one is flagged.</p></div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Compare{% endblock %}
+{% block body %}
+<h1>Compare</h1>
+<p class="sub"><a href="/analyses/{{ out.a.analysis }}">#{{ out.a.analysis }} {{ out.a.name }}</a> → <a href="/analyses/{{ out.b.analysis }}">#{{ out.b.analysis }} {{ out.b.name }}</a></p>
+<div class="stats">
+<div class="stat"><b>{{ out.changes|length }}</b><span>differences</span></div>
+<div class="stat"><b>{{ "yes" if out.identical_bytes else "no" }}</b><span>identical bytes</span></div>
+<div class="stat"><b>{{ out.statistics.size[0] }} → {{ out.statistics.size[1] }}</b><span>size (bytes)</span></div>
+<div class="stat"><b>{{ out.statistics.file_entropy[0] }} → {{ out.statistics.file_entropy[1] }}</b><span>file entropy</span></div>
+</div>
+{% for n in out.notes %}<div class="warn">{{ n }}</div>{% endfor %}
+{% for area, items in areas.items() %}<div class="card"><h2>{{ area }} ({{ items|length }})</h2><table><tbody>
+{% for c in items %}<tr><td class="chg-col chg-{{ c.change }}">{{ c.change }}</td><td class="mono">{{ c.key }}</td><td class="mono">{% if c.change == "changed" %}{{ c.before }} → {{ c.after }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="card"><p>No structural differences.</p></div>{% endfor %}
+{% endblock %}

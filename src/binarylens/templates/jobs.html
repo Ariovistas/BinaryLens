@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Jobs{% endblock %}
+{% block body %}
+<h1>Jobs</h1>
+<div class="card"><table><thead><tr><th>job</th><th>file</th><th>status</th><th>attempts</th><th>analysis</th><th>error</th><th>updated</th><th></th></tr></thead><tbody>
+{% for j in jobs %}<tr><td>{{ j.id }}</td><td>{{ j.display_name }}</td><td><span class="pill {{ j.status }}">{{ j.status }}</span></td><td>{{ j.attempts }}</td>
+<td>{% if j.analysis_id %}<a href="/analyses/{{ j.analysis_id }}">#{{ j.analysis_id }}</a>{% endif %}</td><td class="mono">{{ j.last_error or "" }}</td><td class="mono">{{ j.updated_at }}</td>
+<td>{% if j.status in ("FAILED", "INTERRUPTED") %}<form method="post" action="/jobs/{{ j.id }}/retry" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Retry</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="note">No jobs yet.</td></tr>{% endfor %}</tbody></table>
+<p class="note">REFUSED means the file's origin is unknown: it needs the isolated VM worker the full plan describes.</p></div>
+{% endblock %}

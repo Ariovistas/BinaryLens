@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Health{% endblock %}
+{% block body %}
+<h1>Workspace health <span class="pill {{ 'ok' if d.ok else 'FAILED' }}">{{ "ok" if d.ok else "problem" }}</span></h1>
+<div class="stats">
+<div class="stat"><b>v{{ d.schema_version }}</b><span>schema</span></div>
+<div class="stat"><b>{{ d.sqlite_integrity }}</b><span>SQLite integrity</span></div>
+<div class="stat"><b>{{ d.blobs_missing|length }} / {{ d.blobs_mismatched|length }}</b><span>blobs missing / mismatched</span></div>
+<div class="stat"><b>{{ "verified" if d.audit.ok else "BROKEN" }}</b><span>audit chain ({{ d.audit.entries }})</span></div>
+</div>
+<div class="card"><h2>Audit log (newest first)</h2><p class="note">Each entry carries the hash of the one before it, so an edited or deleted row breaks the chain.</p>
+<table><thead><tr><th>#</th><th>at</th><th>event</th><th>entity</th><th>case</th><th>hash</th></tr></thead><tbody>
+{% for e in audit %}<tr><td>{{ e.id }}</td><td class="mono">{{ e.at }}</td><td>{{ e.event }}</td><td class="mono">{{ e.entity_id }}</td><td>{{ e.case_id or "" }}</td><td class="mono">{{ (e.hash or "")[:12] }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

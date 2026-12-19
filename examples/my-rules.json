@@ -1,0 +1,16 @@
+{
+  "name": "my-local-markers",
+  "rules": [
+    {
+      "id": "windows_registry_api",
+      "description": "Declares a Windows registry API name (text match only)",
+      "patterns": [{"id": "open", "ascii": "RegOpenKeyEx"}, {"id": "set", "ascii": "RegSetValueEx"}]
+    },
+    {
+      "id": "fixture_and_url",
+      "description": "Fixture marker and an https scheme both present",
+      "condition": "all",
+      "patterns": [{"id": "marker", "ascii": "BinaryLens fixture"}, {"id": "url", "ascii": "https://"}]
+    }
+  ]
+}

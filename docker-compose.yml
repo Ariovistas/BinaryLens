@@ -1,0 +1,29 @@
+# docker compose up --build      then open http://127.0.0.1:8765
+#
+# The first start builds BinaryLens's harmless sample files, analyses them and serves the
+# workspace, so the workbench opens with something to look at. Data lives in the named volume.
+services:
+  binarylens:
+    build: .
+    image: binarylens:local
+    ports:
+      - "127.0.0.1:8765:8765" # loopback only: the workbench has no login
+    volumes:
+      - binarylens-data:/data
+    command:
+      - sh
+      - -c
+      - >-
+        [ -d /data/demo/workspace ] || binarylens -w /data/demo/workspace demo --out /data/demo > /data/demo.log;
+        exec binarylens -w /data/demo/workspace serve --host 0.0.0.0 --port 8765 --allow-remote
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  binarylens-data:

@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block title %}Cases{% endblock %}
+{% block body %}
+<h1>Workbench</h1>
+<p class="sub">Inspect PE and ELF files you built or trust. Every value links back to the bytes it came from.</p>
+<div class="stats">
+  <div class="stat"><b>{{ counts.cases }}</b><span>cases</span></div>
+  <div class="stat"><b>{{ counts.artifacts }}</b><span>files</span></div>
+  <div class="stat"><b>{{ counts.analyses }}</b><span>analyses</span></div>
+  <div class="stat"><b>{{ counts.observations }}</b><span>observations</span></div>
+  <div class="stat"><b>{{ counts.reviews }}</b><span>reviews</span></div>
+  <div class="stat"><b>{{ snaps|length }}</b><span>advisory snapshots</span></div>
+</div>
+<div class="grid2">
+<div class="card"><h2>Cases</h2>
+{% if cases %}<table><thead><tr><th>#</th><th>name</th><th>files</th><th>created</th></tr></thead><tbody>
+{% for c in cases %}<tr><td>{{ c.id }}</td><td><a href="/cases/{{ c.id }}">{{ c.label }}</a></td><td>{{ c.artifacts }}</td><td class="mono">{{ c.created_at }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="note">No cases yet. Create one, or run <span class="mono">binarylens demo</span> to load the samples.</p>{% endif %}
+<h3>New case</h3>
+<form method="post" action="/cases" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="text" name="name" maxlength="120" placeholder="Case name" required><button>Create case</button></form>
+</div>
+<div class="card"><h2>Recent jobs</h2>
+{% if jobs %}<table><thead><tr><th>job</th><th>file</th><th>status</th><th>analysis</th></tr></thead><tbody>
+{% for j in jobs %}<tr><td>{{ j.id }}</td><td>{{ j.display_name }}</td><td><span class="pill {{ j.status }}">{{ j.status }}</span></td>
+<td>{% if j.analysis_id %}<a href="/analyses/{{ j.analysis_id }}">#{{ j.analysis_id }}</a>{% else %}<span class="note">{{ j.last_error or "-" }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="note">No jobs yet.</p>{% endif %}
+<p class="note"><a href="/jobs">All jobs</a></p>
+</div>
+</div>
+{% endblock %}

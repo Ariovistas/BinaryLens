@@ -1,0 +1,127 @@
+{% extends "base.html" %}{% block title %}{{ a.name }}{% endblock %}
+{% block body %}
+<p class="note"><a href="/">Cases</a> / <a href="/cases/{{ a.case_id }}">case {{ a.case_id }}</a> /</p>
+<h1>{{ a.name }} <span class="pill {{ a.status }}">{{ a.status }}</span></h1>
+<p class="sub mono">analysis {{ a.id }} · sha-256 {{ r.artifact.sha256 }} · {{ r.artifact.size_decimal }} bytes · {{ a.completed_at }}</p>
+<div class="row row-tight">
+<span class="note">Export:</span>
+<a href="/analyses/{{ a.id }}/export/html">HTML</a> · <a href="/analyses/{{ a.id }}/export/pdf">PDF</a> ·
+<a href="/analyses/{{ a.id }}/export/json">JSON</a> · <a href="/analyses/{{ a.id }}/export/cyclonedx">CycloneDX</a> ·
+<a href="/analyses/{{ a.id }}/export/bundle">Bundle (zip + manifest)</a>
+<span class="note">· strings are left out unless you ask</span>
+</div>
+<nav class="tabs">{% for t in tabs %}<a href="/analyses/{{ a.id }}?tab={{ t }}" class="{{ 'on' if t == tab }}">{{ t }}{% if t == "findings" %} ({{ view.findings|length }}){% endif %}</a>{% endfor %}</nav>
+
+{% if tab == "overview" %}
+<div class="card"><h2>Summary</h2><div class="kv">{% for k, v in s.items() if v not in (None, "") %}<div><b>{{ k.replace("_", " ") }}</b>{{ v }}</div>{% endfor %}</div></div>
+<div class="grid2">
+<div class="card"><h2>Review progress</h2>{{ svg.reviews|safe }}
+<p class="note">{% for k, v in view.review_counts.items() %}{{ k.lower().replace("_", " ") }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}. <a href="?tab=findings">Open findings</a></p></div>
+<div class="card"><h2>Analysis stages</h2><table><tbody>{% for st in r.stages %}<tr><td>{{ st.id }}</td><td><span class="pill {{ st.status }}">{{ st.status }}</span></td><td class="note">{{ st.reason or st.error or "" }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% if s.format in ("PE", "ELF") %}<div class="card"><h2>Layout</h2>{{ svg.layout|safe }}</div>{% endif %}
+
+{% elif tab == "findings" %}
+<div class="card"><h2>Findings</h2>
+<p class="note">Findings point at evidence worth a look. They are not verdicts, and there is no overall risk score. A review is kept against the file, so it survives re-analysis; if the evidence changes, the finding comes back as needs review.</p>
+{{ svg.reviews|safe }}
+{% if not view.findings %}<p class="note">No findings.</p>{% endif %}
+<table><thead><tr><th>hint</th><th>finding</th><th>review</th><th>update</th></tr></thead><tbody>
+{% for f in view.findings %}<tr>
+<td><span class="pill {{ f.hint }}">{{ f.hint }}</span></td>
+<td><b>{{ f.title }}</b><div class="note">{{ f.detail }}</div><div class="note mono">{{ f.key }}</div></td>
+<td><span class="pill {{ f.review }}">{{ f.review.replace("_", " ").lower() }}</span>{% if f.review_reason %}<div class="note">{{ f.review_reason }}</div>{% endif %}
+{% if f.review_history %}<details><summary class="note">history ({{ f.review_history|length }})</summary>{% for h in f.review_history %}<div class="note mono">{{ h.at }} {{ h.state }}{% if h.reason %}: {{ h.reason }}{% endif %}</div>{% endfor %}</details>{% endif %}</td>
+<td><form method="post" action="/analyses/{{ a.id }}/review" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ f.key }}">
+<select name="state"><option value="ACKNOWLEDGED">acknowledge</option><option value="DISMISSED">dismiss</option><option value="UNREVIEWED">reset</option></select>
+<input type="text" name="reason" maxlength="500" placeholder="reason (needed to dismiss)"><button class="ghost">Save</button></form></td>
+</tr>{% endfor %}</tbody></table></div>
+
+{% elif tab == "layout" %}
+<div class="card"><h2>Where the sections sit in the file</h2>{{ svg.layout|safe }}
+<table><thead><tr><th>#</th><th>name</th><th>type</th><th>address</th><th>file offset</th><th>size</th><th>perm</th></tr></thead><tbody>
+{% for x in obs("section") %}<tr class="mono"><td>{{ x.index }}</td><td>{{ x.name }}</td><td>{{ x.type or "" }}</td><td>{{ "0x%x"|format(x.virtual_address if x.virtual_address is defined else x.addr) }}</td>
+<td>{{ x.raw_offset if x.raw_offset is defined else x.offset }}</td><td>{{ x.raw_size if x.raw_size is defined else x.size }}</td><td>{{ x.permissions }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if obs("segment") %}<div class="card"><h2>Segments</h2><table><thead><tr><th>#</th><th>type</th><th>offset</th><th>vaddr</th><th>filesz</th><th>memsz</th><th>perm</th></tr></thead><tbody>
+{% for x in obs("segment") %}<tr class="mono"><td>{{ x.index }}</td><td>{{ x.type }}</td><td>{{ x.offset }}</td><td>{{ "0x%x"|format(x.vaddr) }}</td><td>{{ x.filesz }}</td><td>{{ x.memsz }}</td><td>{{ x.permissions }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if obs("pe.directory") %}<div class="card"><h2>Data directories</h2><table><thead><tr><th>name</th><th>address</th><th>size</th><th>kind</th></tr></thead><tbody>
+{% for x in obs("pe.directory") %}<tr class="mono"><td>{{ x.name }}</td><td>{{ "0x%x"|format(x.address) }}</td><td>{{ x.size }}</td><td>{{ x.address_kind }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for x in obs("pe.overlay") %}<div class="warn">Overlay: {{ x.length }} bytes after the last section, at offset {{ x.offset }} (entropy {{ x.entropy }}).</div>{% endfor %}
+
+{% elif tab == "imports" %}
+<div class="grid2"><div class="card"><h2>Declared libraries</h2><p class="note">Declared imports, not a runtime call graph. Nothing was loaded or resolved.</p>
+<table><tbody>{% for x in obs("import.library") %}<tr><td class="mono">{{ x.library }}</td></tr>{% else %}<tr><td class="note">None.</td></tr>{% endfor %}</tbody></table>
+{% for x in obs("elf.interpreter") %}<p class="note">Interpreter: <span class="mono">{{ x.path }}</span></p>{% endfor %}
+{% for x in obs("elf.glibc_min") %}<p class="note">Needs glibc <b>{{ x.version }}</b> or newer.</p>{% endfor %}</div>
+<div class="card"><h2>Exported symbols</h2><table><tbody>{% for x in obs("export.symbol")[:500] %}<tr><td class="mono">{{ x.name }}</td><td class="note">{{ x.type or "" }}</td></tr>{% else %}<tr><td class="note">None.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><h2>Imported symbols</h2><table><thead><tr><th>library</th><th>symbol</th></tr></thead><tbody>
+{% for x in obs("import.symbol")[:1000] %}<tr class="mono"><td>{{ x.library or "" }}</td><td>{{ x.name or ("ordinal %s"|format(x.ordinal)) }}</td></tr>{% endfor %}</tbody></table>
+{% for v in obs("elf.version_need") %}<p class="note mono">{{ v.library }}: {{ v.versions|join(", ") }}</p>{% endfor %}</div>
+
+{% elif tab == "hardening" %}
+<div class="card"><h2>Hardening indicators</h2><p class="note">Declared by the file's headers. That does not prove the protection is active at runtime.</p>{{ svg.hardening|safe }}
+<table><thead><tr><th>indicator</th><th>state</th><th>note</th></tr></thead><tbody>
+{% for x in obs("mitigation") %}<tr><td>{{ x.name }}</td><td class="mono">{{ x.state }}</td><td class="note">{{ x.note or "" }}</td></tr>{% endfor %}</tbody></table></div>
+{% for c in obs("certificate") %}<div class="card"><h2>Certificate table</h2><p>{{ "Present" if c.present else "Absent" }}{% if c.present %} ({{ c.entries|length }} entr{{ "y" if c.entries|length == 1 else "ies" }}){% endif %}. Trust: <b>{{ c.trust or "NOT_EVALUATED" }}</b>.</p><p class="note">BinaryLens reads the structure only and never says a file is trusted.</p></div>{% endfor %}
+{% for m in obs("pe.manifest") %}<div class="card"><h2>Application manifest</h2><p class="mono">requestedExecutionLevel={{ m.requested_execution_level }} uiAccess={{ m.ui_access }} dpiAware={{ m.dpi_aware }}</p></div>{% endfor %}
+{% for t in obs("pe.tls") %}<div class="warn">{{ t.count }} TLS callback(s) at {{ t.callbacks|join(", ") }}: {{ t.note }}</div>{% endfor %}
+
+{% elif tab == "components" %}
+<div class="card"><h2>Components</h2><p class="note">{{ (r.components or {}).note or "" }}</p>
+<table><thead><tr><th>ecosystem</th><th>name</th><th>version</th><th>role</th><th>found by</th><th>confidence</th><th>evidence</th></tr></thead><tbody>
+{% for c in (r.components or {}).components or [] %}<tr><td>{{ c.ecosystem }}</td><td class="mono">{{ c.name }}</td><td class="mono">{{ c.version or "-" }}</td><td>{{ c.role or "" }}</td><td>{{ c.method }}</td><td>{{ c.confidence }}</td>
+<td class="mono">{% for e in c.evidence %}<a href="?tab=hex&offset={{ e.offset }}&length=256">@{{ e.offset }}</a> {% endfor %}</td></tr>
+{% else %}<tr><td colspan="7" class="note">No embedded component metadata was found. That does not mean the file has no dependencies.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><h2>Offline advisory matching</h2>
+{% set adv = view.advisories %}
+{% if not adv %}<p class="note">No advisory snapshot imported, so matching was NOT_RUN. <a href="/advisories">Import one</a>.</p>
+{% else %}
+<p class="note">Snapshot “{{ adv.snapshot.source }}” · fetched {{ adv.snapshot.fetched_at }} · {{ adv.snapshot.records }} records · digest <span class="mono">{{ adv.snapshot.digest[:16] }}</span></p>
+{% for w in adv.warnings %}<div class="warn">{{ w }}</div>{% endfor %}
+<table><thead><tr><th>status</th><th>advisory</th><th>component</th><th>version</th><th>why</th></tr></thead><tbody>
+{% for x in adv.results %}{% for v in x.advisories %}<tr><td><span class="pill {{ v.status }}">{{ v.status }}</span></td><td class="mono">{{ v.id }}</td><td class="mono">{{ x.component }}</td><td class="mono">{{ x.version or "" }}</td><td class="note">{{ v.why }}</td></tr>{% endfor %}{% endfor %}
+</tbody></table>
+<p class="note">Per component: {% for k, v in adv.counts.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}. {{ adv.note }}</p>
+{% if adv.withdrawn %}<p class="note">Withdrawn (never counted as matches): {% for w in adv.withdrawn %}<span class="mono">{{ w.id }}</span> {% endfor %}</p>{% endif %}
+{% endif %}</div>
+
+{% elif tab == "rules" %}
+{% set rr = r.rules or {} %}
+<div class="card"><h2>Local rule matches</h2><p class="note">Bundle {{ rr.bundle }} · digest <span class="mono">{{ (rr.digest or "")[:16] }}</span>. Matches are observations, not a diagnosis. No match is not a safety guarantee.</p>
+<table><thead><tr><th>rule</th><th>description</th><th>offsets</th></tr></thead><tbody>
+{% for m in rr.matches or [] %}<tr><td class="mono">{{ m.rule }}</td><td>{{ m.description }}</td><td class="mono">{% for pid, p in m.patterns.items() %}{% for o in p.offsets[:3] %}<a href="?tab=hex&offset={{ o }}&length=128">{{ o }}</a> {% endfor %}{% endfor %}</td></tr>
+{% else %}<tr><td colspan="3" class="note">No rule matched.</td></tr>{% endfor %}</tbody></table>
+{% if rr.not_evaluated %}<div class="warn">Not evaluated (budget or limits): {{ rr.not_evaluated|join(", ") }}. Not evaluated is not the same as clean.</div>{% endif %}</div>
+
+{% elif tab == "entropy" %}
+{% set e = r.entropy or {} %}
+<div class="card"><h2>Entropy</h2><p>Whole file: <b>{{ e.file }}</b> bits/byte ({{ e.window_bytes }}-byte windows; red bars are at or above 7.0).</p>{{ svg.entropy|safe }}<p class="note">{{ e.note }}</p>
+<table><thead><tr><th>section</th><th>offset</th><th>bytes</th><th>entropy</th></tr></thead><tbody>{% for x in e.sections or [] %}<tr class="mono"><td>{{ x.name }}</td><td>{{ x.offset }}</td><td>{{ x.length }}</td><td>{{ x.entropy }}</td></tr>{% endfor %}</tbody></table></div>
+
+{% elif tab == "strings" %}
+{% set st = r.strings or {} %}
+<div class="card"><h2>Strings ({{ st.count or 0 }})</h2>
+{% if not show %}<div class="warn">Strings can hold secrets or personal data. They are hidden until you ask, and they are left out of exports by default.</div><p><a href="?tab=strings&show=1">Show the strings</a></p>
+{% else %}<table><thead><tr><th>offset</th><th>enc</th><th>text</th></tr></thead><tbody>{% for x in (st["items"] or [])[:2000] %}<tr><td class="mono"><a href="?tab=hex&offset={{ x.offset }}&length=128">{{ x.offset }}</a></td><td>{{ x.encoding }}</td><td class="mono">{{ x.text }}</td></tr>{% endfor %}</tbody></table>{% endif %}</div>
+
+{% elif tab == "hex" %}
+<div class="card"><h2>Bytes</h2>
+<form method="get" class="row"><input type="hidden" name="tab" value="hex">offset <input type="number" name="offset" value="{{ offset }}" min="0"> length <input type="number" name="length" value="{{ length }}" min="16" max="4096"><button class="ghost">Show</button>
+<span class="note">from the stored, hash-checked copy · {{ size }} bytes · up to 4096 per view</span></form>
+<pre class="hex">{% for row in hexrows %}<span class="o">{{ row.offset }}</span>  {{ "%-47s"|format(row.hex) }}  <span class="t">{{ row.text }}</span>
+{% endfor %}</pre>
+<div class="row">{% if offset > 0 %}<a href="?tab=hex&offset={{ [offset - length, 0]|max }}&length={{ length }}">← previous</a>{% endif %}{% if offset + length < size %}<a href="?tab=hex&offset={{ offset + length }}&length={{ length }}">next →</a>{% endif %}</div></div>
+
+{% elif tab == "diagnostics" %}
+<div class="card"><h2>Diagnostics</h2>
+<table><thead><tr><th>stage</th><th>code</th><th>severity</th><th>message</th></tr></thead><tbody>
+{% for d in r.diagnostics %}<tr><td>{{ d.stage }}</td><td class="mono">{{ d.code }}</td><td>{{ d.severity }}</td><td>{{ d.message }}</td></tr>{% else %}<tr><td colspan="4" class="note">None. Every stage that ran completed.</td></tr>{% endfor %}</tbody></table></div>
+
+{% elif tab == "evidence" %}
+<div class="card"><h2>Observations ({{ r.observations|length }})</h2><p class="note">Each observation has a content-derived ID and the byte ranges it came from.</p>
+<table><thead><tr><th>id</th><th>kind</th><th>state</th><th>bytes</th><th>value</th></tr></thead><tbody>
+{% for o in r.observations[:600] %}<tr><td class="mono">{{ o.id[:14] }}</td><td>{{ o.kind }}</td><td>{{ o.state }}</td><td class="mono">{% for e in o.evidence %}<a href="?tab=hex&offset={{ e.offset }}&length=128">[{{ e.offset }}+{{ e.length }}]</a> {% else %}derived{% endfor %}</td><td class="mono">{{ json.dumps(o.value)[:140] }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

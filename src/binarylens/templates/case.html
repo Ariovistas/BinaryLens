@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block title %}{{ case.label }}{% endblock %}
+{% block body %}
+<p class="note"><a href="/">Cases</a> /</p>
+<h1>{{ case.label }}</h1>
+<p class="sub">Case {{ case.id }} · created {{ case.created_at }}</p>
+<div class="card"><h2>Files</h2>
+{% if arts %}<table><thead><tr><th>#</th><th>name</th><th>origin</th><th>size</th><th>sha-256</th><th>latest</th><th></th></tr></thead><tbody>
+{% for a in arts %}<tr><td>{{ a.id }}</td><td>{{ a.display_name }}</td><td><span class="pill {{ a.origin }}">{{ a.origin }}</span></td>
+<td class="mono">{{ a.size_bytes }}</td><td class="mono">{{ a.blob_sha256[:16] }}…</td>
+<td>{% if a.last_analysis %}<a href="/analyses/{{ a.last_analysis }}">analysis #{{ a.last_analysis }}</a> <span class="pill {{ a.last_status }}">{{ a.last_status }}</span>{% else %}<span class="note">not analysed</span>{% endif %}</td>
+<td>{% if a.origin == "own" %}<form method="post" action="/artifacts/{{ a.id }}/analyze" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Analyse</button></form>{% else %}<span class="note">stored only</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="note">No files yet.</p>{% endif %}
+</div>
+<div class="grid2">
+<div class="card"><h2>Add a file</h2>
+<form method="post" action="/cases/{{ case.id }}/upload" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<p><input type="file" name="file" required></p>
+<p class="row"><label><input type="radio" name="origin" value="own" checked> I built or trust this file</label>
+<label><input type="radio" name="origin" value="unknown"> Unknown origin</label></p>
+<p><label><input type="checkbox" name="analyze" value="1" checked> Analyse right away</label></p>
+<button>Upload</button></form>
+<p class="note">Up to {{ max_upload }} bytes. {{ isolation_note }}</p>
+</div>
+<div class="card"><h2>Compare two analyses</h2>
+{% if analyses|length >= 2 %}
+<form method="get" action="/compare" class="row">
+<select name="a">{% for n in analyses %}<option value="{{ n.id }}"{% if loop.index == 2 %} selected{% endif %}>#{{ n.id }} {{ n.display_name }}</option>{% endfor %}</select>
+<span>→</span>
+<select name="b">{% for n in analyses %}<option value="{{ n.id }}">#{{ n.id }} {{ n.display_name }}</option>{% endfor %}</select>
+<button>Compare</button></form>
+{% else %}<p class="note">Analyse at least two files to compare them.</p>{% endif %}
+<h3>Delete this case</h3>
+<form method="post" action="/cases/{{ case.id }}/delete" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label><input type="checkbox" name="confirm" value="yes"> Delete the case, its analyses and reviews</label><button class="danger">Delete</button></form>
+</div>
+</div>
+<div class="card"><h2>Recent activity</h2>
+<table><thead><tr><th>at</th><th>event</th><th>entity</th></tr></thead><tbody>
+{% for e in audit %}<tr><td class="mono">{{ e.at }}</td><td>{{ e.event }}</td><td class="mono">{{ e.entity_id }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

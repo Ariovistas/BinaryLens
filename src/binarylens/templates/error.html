@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Error{% endblock %}
+{% block body %}
+<div class="card"><h1>Something stopped this request</h1>
+<div class="err"><b>{{ error.code }}</b>: {{ error.message }}{% if error.hint %}<br><span class="note">{{ error.hint }}</span>{% endif %}</div>
+<p><a href="/">Back to cases</a></p></div>
+{% endblock %}

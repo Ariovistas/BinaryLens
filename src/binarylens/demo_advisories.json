@@ -1,0 +1,57 @@
+{
+  "source": "BinaryLens demo data (fictional; not from any advisory database)",
+  "fetched_at": "2026-12-01T00:00:00Z",
+  "license": "Apache-2.0",
+  "note": "Every record below is invented for demos and tests. The packages are fictional (example.com/acme/*, bl-demo-*). Do not use this file for real decisions.",
+  "advisories": [
+    {
+      "id": "BLDEMO-2026-0001",
+      "summary": "Fictional: log line injection in example.com/acme/logfmt before 1.4.3",
+      "aliases": ["BLDEMO-ALIAS-0001"],
+      "modified": "2026-11-20T00:00:00Z",
+      "published": "2026-11-18T00:00:00Z",
+      "database_specific": {"severity": "MODERATE"},
+      "affected": [{"package": {"ecosystem": "Go", "name": "example.com/acme/logfmt"},
+                    "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.4.3"}]}]}]
+    },
+    {
+      "id": "BLDEMO-2026-0002",
+      "summary": "Fictional: alias expansion loop in example.com/acme/yamlish 1.0.0 to 1.0.4",
+      "modified": "2026-11-21T00:00:00Z",
+      "database_specific": {"severity": "LOW"},
+      "affected": [{"package": {"ecosystem": "Go", "name": "example.com/acme/yamlish"},
+                    "ranges": [{"type": "SEMVER", "events": [{"introduced": "1.0.0"}, {"fixed": "1.0.5"}]}]}]
+    },
+    {
+      "id": "BLDEMO-2026-0003",
+      "summary": "Fictional: unbounded recursion in bl-demo-parser 0.3.0 and 0.3.1",
+      "modified": "2026-11-22T00:00:00Z",
+      "database_specific": {"severity": "HIGH"},
+      "affected": [{"package": {"ecosystem": "crates.io", "name": "bl-demo-parser"},
+                    "ranges": [{"type": "SEMVER", "events": [{"introduced": "0.3.0"}, {"fixed": "0.3.2"}]}]}]
+    },
+    {
+      "id": "BLDEMO-2026-0004",
+      "summary": "Fictional: duplicate report, withdrawn",
+      "modified": "2026-11-23T00:00:00Z",
+      "withdrawn": "2026-11-24T00:00:00Z",
+      "affected": [{"package": {"ecosystem": "crates.io", "name": "bl-demo-parser"},
+                    "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}]}]}]
+    },
+    {
+      "id": "BLDEMO-2026-0005",
+      "summary": "Fictional: issue tracked only by commit range",
+      "modified": "2026-11-25T00:00:00Z",
+      "affected": [{"package": {"ecosystem": "Go", "name": "example.com/acme/logfmt"},
+                    "ranges": [{"type": "GIT", "repo": "https://example.invalid/acme/logfmt",
+                                "events": [{"introduced": "0000000000000000000000000000000000000000"},
+                                           {"fixed": "1111111111111111111111111111111111111111"}]}]}]
+    },
+    {
+      "id": "BLDEMO-2026-0006",
+      "summary": "Fictional malformed record: it has no package, so import rejects it",
+      "modified": "2026-11-26T00:00:00Z",
+      "affected": [{"ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}]}]}]
+    }
+  ]
+}

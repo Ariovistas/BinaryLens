@@ -1,0 +1,60 @@
+{
+  "name": "binarylens-sample-markers",
+  "version": "1.1.0",
+  "license": "Apache-2.0",
+  "provenance": "Written for BinaryLens. Harmless marker texts and well-known file-format bytes only; no attack payloads.",
+  "rules": [
+    {
+      "id": "dos_stub_message",
+      "description": "Classic DOS stub text found in most Windows executables",
+      "tags": ["format"],
+      "strings": [{"id": "stub", "ascii": "This program cannot be run in DOS mode"}]
+    },
+    {
+      "id": "gcc_build_comment",
+      "description": "GCC version comment left by the compiler in the .comment section",
+      "tags": ["toolchain"],
+      "scope": {"sections": [".comment"]},
+      "strings": [{"id": "gcc", "ascii": "GCC: ("}]
+    },
+    {
+      "id": "binarylens_fixture_marker",
+      "description": "Marker text placed in BinaryLens's own synthetic sample files (ASCII or UTF-16)",
+      "tags": ["fixture"],
+      "strings": [{"id": "marker", "ascii": "BinaryLens fixture"}, {"id": "marker_wide", "wide": "BinaryLens"}]
+    },
+    {
+      "id": "embedded_url_scheme",
+      "description": "An http or https URL scheme appears in the bytes (text only; nothing is opened)",
+      "tags": ["text"],
+      "strings": [{"id": "http", "ascii": "http://", "nocase": true}, {"id": "https", "ascii": "https://", "nocase": true}]
+    },
+    {
+      "id": "go_build_info",
+      "description": "Go linker build-information header (module list embedded by the Go toolchain)",
+      "tags": ["toolchain", "composition"],
+      "strings": [{"id": "magic", "hex": "ff 20 47 6f 20 62 75 69 6c 64 69 6e 66 3a"}]
+    },
+    {
+      "id": "version_resource_present",
+      "description": "Windows version-information resource (VS_VERSION_INFO, stored as UTF-16)",
+      "tags": ["metadata"],
+      "strings": [{"id": "vsinfo", "wide": "VS_VERSION_INFO"}]
+    },
+    {
+      "id": "registry_api_names",
+      "description": "Names of at least two Windows registry functions appear (declared use, not behaviour)",
+      "tags": ["api"],
+      "condition": {"at_least": 2},
+      "strings": [{"id": "open", "ascii": "RegOpenKeyEx"}, {"id": "set", "ascii": "RegSetValueEx"},
+                  {"id": "query", "ascii": "RegQueryValueEx"}, {"id": "close", "ascii": "RegCloseKey"}]
+    },
+    {
+      "id": "x86_64_endbr64_in_code",
+      "description": "ENDBR64 instructions inside executable sections (compiled with CET branch protection)",
+      "tags": ["toolchain", "hardening"],
+      "scope": "executable_sections",
+      "strings": [{"id": "endbr64", "hex": "f3 0f 1e fa"}]
+    }
+  ]
+}
